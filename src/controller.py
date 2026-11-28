@@ -39,6 +39,7 @@ class SortingController:
         self.predicted_counts = {b: 0 for b in self.bins}
         self.total_sorted = 0
         self.low_confidence = 0
+        self.bin_full_alarms = 0
         self.last_decision = None
 
     # ---------- operator commands ----------
@@ -93,9 +94,10 @@ class SortingController:
         for b in self.bins:
             self.diverters[b] = False
 
-    # ---------- the main function: one item at the camera ----------
-    def process_item(self, image, item_id=None):
-        self._release_diverters()
+    # ---------- the decision at the camera ----------
+    def decide(self, image, item_id=None):
+        """Classify one item and choose its bin. Does not move any diverter.
+        The plant simulation moves the diverter later, when the item arrives."""
         if item_id is None:
             item_id = self.total_sorted + 1
 
@@ -120,13 +122,13 @@ class SortingController:
             self.alarm = True
             self.conveyor_on = False
             self.mode = "stop"
+            self.bin_full_alarms += 1
             decision = Decision(item_id, prediction.label, prediction.confidence, target,
                                 "bin_full", None, f"bin '{target}' is full, line stopped")
             self.last_decision = decision
             return decision
 
-        # normal case: move the diverter and count the item
-        self.diverters[target] = True
+        # normal case: reserve a place in the bin and count the item
         self.bin_counts[target] += 1
         self.predicted_counts[prediction.label] += 1
         self.total_sorted += 1
@@ -138,18 +140,28 @@ class SortingController:
         self.last_decision = decision
         return decision
 
+    def process_item(self, image, item_id=None):
+        """Simple version for the console demo: decide and pulse the diverter at once."""
+        self._release_diverters()
+        decision = self.decide(image, item_id)
+        if decision.target_bin is not None and decision.diverter is not None:
+            self.diverters[decision.target_bin] = True
+        return decision
+
     def snapshot(self):
-        """All data in one dictionary. The SCADA program will use this later."""
+        """All data in one dictionary. The SCADA windows use this."""
         return {
             "mode": self.mode,
             "emergency": self.emergency,
             "conveyor_on": self.conveyor_on,
             "alarm": self.alarm,
             "threshold": self.threshold,
+            "bin_capacity": self.bin_capacity,
             "diverters": dict(self.diverters),
             "bin_counts": dict(self.bin_counts),
             "bin_full": {b: self.is_bin_full(b) for b in self.bins},
             "predicted_counts": dict(self.predicted_counts),
             "total_sorted": self.total_sorted,
             "low_confidence": self.low_confidence,
+            "bin_full_alarms": self.bin_full_alarms,
         }
