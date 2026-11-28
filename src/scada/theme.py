@@ -16,6 +16,14 @@ QLabel#muted {{ color: {MUTED}; font-size: 12px; }}
 QLabel#predBig {{ font-size: 22px; font-weight: bold; }}
 QLabel#imageBox {{ background-color: #0f1319; border: 1px solid #2d3540; border-radius: 6px; color: {MUTED}; }}
 
+QMenuBar {{ background-color: {BG}; }}
+QMenuBar::item {{ padding: 4px 10px; background: transparent; }}
+QMenuBar::item:selected {{ background-color: #2b3340; }}
+QMenu {{ background-color: {PANEL}; border: 1px solid #2d3540; }}
+QMenu::item {{ padding: 5px 22px; }}
+QMenu::item:selected {{ background-color: #354052; }}
+QMenu::item:disabled {{ color: #5b6474; }}
+
 QFrame#tile {{ background-color: #232a35; border: 1px solid #2d3540; border-radius: 6px; }}
 QLabel#tileCaption {{ color: {MUTED}; font-size: 11px; }}
 QLabel#tileValue {{ font-size: 20px; font-weight: bold; }}

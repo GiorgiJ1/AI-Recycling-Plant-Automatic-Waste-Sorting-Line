@@ -1,7 +1,7 @@
 import time
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QAction, QPixmap
 from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 
 from scada.theme import AMBER, BLUE, GREEN, GREY, RED, set_chip, set_led
 
-IMAGE_SIZE = 230
+IMAGE_SIZE = 200
 
 COUNTER_TILES = [
     ("classified", "Classified"),
@@ -29,6 +29,15 @@ COUNTER_TILES = [
     ("missed", "Missed"),
     ("alarms", "Bin alarms"),
     ("belt", "On belt"),
+]
+
+# key, menu text, shortcut, is it built yet?
+WINDOW_ENTRIES = [
+    ("process1", "Process window 1 - conveyor", "F2", True),
+    ("process2", "Process window 2 - bins (coming next)", "F3", False),
+    ("stats", "Statistics window (coming next)", "F4", False),
+    ("plc", "PLC simulation window (coming next)", "F5", False),
+    ("settings", "Settings window (coming next)", "F6", False),
 ]
 
 
@@ -49,21 +58,50 @@ class MainWindow(QMainWindow):
         self._last_event_n = 0
         self.bin_rows = {}
         self.counter_values = {}
+        self.sub_windows = {}
 
         self.setWindowTitle("AI Recycling Plant - SCADA main window")
-        self.resize(1000, 600)
-        self.setMinimumSize(900, 540)
+        self.resize(1000, 660)
+        self._build_menu()
         self._build_ui()
 
         ctx.ticked.connect(self.refresh)
         self.refresh()
+
+    # ------------------------------------------------------------ menu and sub windows
+    def _build_menu(self):
+        menu = self.menuBar().addMenu("Windows")
+        for key, text, shortcut, ready in WINDOW_ENTRIES:
+            action = QAction(text, self)
+            action.setShortcut(shortcut)
+            action.setEnabled(ready)
+            action.triggered.connect(lambda checked=False, k=key: self.open_window(k))
+            menu.addAction(action)
+
+    def open_window(self, key):
+        window = self.sub_windows.get(key)
+        if window is None:
+            if key == "process1":
+                from scada.process_window import ProcessWindow1
+                window = ProcessWindow1(self.ctx)
+            else:
+                return
+            self.sub_windows[key] = window
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
+    def closeEvent(self, event):
+        for window in self.sub_windows.values():
+            window.close()
+        event.accept()
 
     # ------------------------------------------------------------ UI
     def _build_ui(self):
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(10, 8, 10, 8)
+        root.setContentsMargins(10, 6, 10, 8)
         root.setSpacing(8)
 
         root.addLayout(self._build_header())
