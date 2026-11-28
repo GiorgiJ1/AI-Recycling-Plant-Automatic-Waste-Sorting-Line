@@ -11,7 +11,7 @@ HIDDEN_UNITS = 128              # size of the hidden layer in the classifier
 CLASSIFIER_DROPOUT = 0.4        # dropout before the first linear layer
 
 # training
-EPOCHS = 30
+EPOCHS = 60
 LEARNING_RATE = 1e-3
 WEIGHT_DECAY = 1e-2             # regularization (L2 style, used by AdamW)
 LABEL_SMOOTHING = 0.1           # makes the model less over-confident
