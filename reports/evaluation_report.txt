@@ -1,0 +1,27 @@
+EVALUATION ON THE VALIDATION SET
+========================================================================
+Checkpoint epoch:                         60
+Validation images:                        1454
+Validation loss (training loss function): 0.7808
+Validation loss (plain cross-entropy):    0.5079
+Accuracy:                                 84.39%
+
+CONFUSION MATRIX (rows = true class, columns = predicted class)
+            cardboard     glass     metal     paper   plastic     trash
+cardboard         162         1         6         5         0         4
+glass               9       317        32         5        23        16
+metal               2         5       138         3         3         3
+paper               4         2         6       189         5         4
+plastic             5        13        10         9       125        11
+trash               2         8         7        11        13       296
+
+PER-CLASS METRICS (one class vs all the others)
+class         TP     TN    FP    FN  precision  recall/TPR     FPR      F1     AUC
+cardboard    162   1254    22    16      0.880       0.910   0.017   0.895   0.994
+glass        317   1023    29    85      0.916       0.789   0.028   0.848   0.967
+metal        138   1239    61    16      0.693       0.896   0.047   0.782   0.977
+paper        189   1211    33    21      0.851       0.900   0.027   0.875   0.990
+plastic      125   1237    44    48      0.740       0.723   0.034   0.731   0.959
+trash        296   1079    38    41      0.886       0.878   0.034   0.882   0.984
+------------------------------------------------------------------------
+macro avg                                0.828       0.849   0.031   0.835   0.979
