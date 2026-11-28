@@ -39,6 +39,9 @@ def main():
 
     processed = 0
     correct_bin = 0
+    accepted = 0
+    accepted_correct = 0
+    alarms = 0
 
     for n, (path, label) in enumerate(sample, start=1):
         true_name = class_names[label]
@@ -46,9 +49,12 @@ def main():
         decision = controller.process_item(image, item_id=n)
 
         if decision.action == "bin_full":
+            alarms += 1
+            full_bins = [b for b in controller.bins if controller.is_bin_full(b)]
             print(f"{n:3d} ALARM: {decision.note}")
-            print("    -> operator empties the bin and restarts the line")
-            controller.empty_bin(decision.target_bin)
+            print(f"    -> operator empties: {', '.join(full_bins)} and restarts the line")
+            for b in full_bins:
+                controller.empty_bin(b)
             controller.start()
             decision = controller.process_item(image, item_id=n)
 
@@ -59,6 +65,10 @@ def main():
         processed += 1
         ok = decision.target_bin == true_name
         correct_bin += int(ok)
+        if decision.action == "sorted":
+            accepted += 1
+            accepted_correct += int(ok)
+
         diverter = f"D{decision.diverter}" if decision.diverter else "-"
         flag = "OK" if ok else "WRONG"
         extra = "  (low confidence -> trash)" if decision.action == "low_confidence" else ""
@@ -68,11 +78,15 @@ def main():
     snap = controller.snapshot()
     print()
     print("SUMMARY")
-    print("-" * 40)
-    print(f"Items sorted:               {snap['total_sorted']}")
+    print("-" * 44)
+    print(f"Items sorted:                  {snap['total_sorted']}")
     if processed:
-        print(f"Into the correct bin:       {correct_bin} ({correct_bin / processed * 100:.1f}%)")
-    print(f"Low confidence -> trash:    {snap['low_confidence']}")
+        print(f"Into the correct bin (all):    {correct_bin} ({correct_bin / processed * 100:.1f}%)")
+    if accepted:
+        print(f"Accepted by the AI:            {accepted} ({accepted / processed * 100:.1f}% of items)")
+        print(f"Accuracy of accepted items:    {accepted_correct / accepted * 100:.1f}%")
+    print(f"Low confidence -> trash:       {snap['low_confidence']}")
+    print(f"Bin-full alarms:               {alarms}")
     print("Bin levels: " + ", ".join(f"{b}={c}" for b, c in snap["bin_counts"].items()))
 
 
