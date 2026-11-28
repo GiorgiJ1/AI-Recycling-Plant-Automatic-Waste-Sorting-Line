@@ -3,6 +3,7 @@ import time
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (
+    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -15,9 +16,29 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from scada.theme import AMBER, GREEN, GREY, RED, set_led
+from scada.theme import AMBER, BLUE, GREEN, GREY, RED, set_chip, set_led
 
-IMAGE_SIZE = 300
+IMAGE_SIZE = 230
+
+COUNTER_TILES = [
+    ("classified", "Classified"),
+    ("accepted", "Accepted by AI"),
+    ("low", "Low confidence"),
+    ("delivered", "Delivered"),
+    ("correct", "Correct"),
+    ("missed", "Missed"),
+    ("alarms", "Bin alarms"),
+    ("belt", "On belt"),
+]
+
+
+def _set_bar_color(bar, color):
+    if getattr(bar, "_color", None) == color:
+        return
+    bar._color = color
+    bar.setStyleSheet(
+        f"QProgressBar::chunk {{ background-color: {color}; border-radius: 4px; }}"
+    )
 
 
 class MainWindow(QMainWindow):
@@ -26,9 +47,12 @@ class MainWindow(QMainWindow):
         self.ctx = ctx
         self._shown_item_id = None
         self._last_event_n = 0
+        self.bin_rows = {}
+        self.counter_values = {}
 
         self.setWindowTitle("AI Recycling Plant - SCADA main window")
-        self.resize(1150, 760)
+        self.resize(1000, 600)
+        self.setMinimumSize(900, 540)
         self._build_ui()
 
         ctx.ticked.connect(self.refresh)
@@ -39,48 +63,93 @@ class MainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
+        root.setContentsMargins(10, 8, 10, 8)
+        root.setSpacing(8)
 
-        header = QHBoxLayout()
+        root.addLayout(self._build_header())
+        root.addLayout(self._build_toolbar())
+
+        middle = QHBoxLayout()
+        middle.setSpacing(8)
+        middle.addWidget(self._build_camera_group())
+        right = QVBoxLayout()
+        right.setSpacing(8)
+        right.addWidget(self._build_counters_group())
+        right.addWidget(self._build_bins_group(), 1)
+        middle.addLayout(right, 1)
+        root.addLayout(middle, 1)
+
+        root.addWidget(self._build_log_group())
+
+    def _build_header(self):
+        row = QHBoxLayout()
         title = QLabel("AI RECYCLING PLANT")
         title.setObjectName("title")
-        header.addWidget(title)
-        header.addStretch(1)
+        row.addWidget(title)
+        row.addStretch(1)
         self.led_mode = QLabel()
         self.led_conveyor = QLabel()
         self.led_alarm = QLabel()
         for led in (self.led_mode, self.led_conveyor, self.led_alarm):
-            header.addWidget(led)
-        root.addLayout(header)
+            row.addWidget(led)
+        return row
 
-        middle = QHBoxLayout()
-        middle.addWidget(self._build_camera_group())
-        right = QVBoxLayout()
-        right.addWidget(self._build_controls_group())
-        right.addWidget(self._build_counters_group())
-        right.addStretch(1)
-        middle.addLayout(right, 1)
-        root.addLayout(middle, 1)
+    def _make_button(self, text, name, handler, tip):
+        button = QPushButton(text)
+        if name:
+            button.setObjectName(name)
+        button.setToolTip(tip)
+        button.setMinimumHeight(34)
+        button.clicked.connect(handler)
+        return button
 
-        root.addWidget(self._build_log_group(), 1)
+    def _build_toolbar(self):
+        row = QHBoxLayout()
+        row.setSpacing(6)
+
+        self.start_btn = self._make_button(
+            "START", "startBtn", self._on_start, "Start the line in auto mode (the AI sorts)")
+        self.manual_btn = self._make_button(
+            "MANUAL", "manualBtn", self._on_manual, "Belt runs, the AI does not sort")
+        self.stop_btn = self._make_button(
+            "STOP", "", self._on_stop, "Stop the belt")
+        self.estop_btn = self._make_button(
+            "EMERGENCY STOP", "estopBtn", self._on_estop, "Stop everything at once")
+        self.reset_btn = self._make_button(
+            "RESET E-STOP", "", self._on_reset, "Release the emergency stop")
+        self.empty_btn = self._make_button(
+            "EMPTY BINS", "", self._on_empty, "Empty all full bins")
+
+        for button in (self.start_btn, self.manual_btn, self.stop_btn):
+            row.addWidget(button, 1)
+        row.addSpacing(24)
+        for button in (self.estop_btn, self.reset_btn, self.empty_btn):
+            row.addWidget(button, 1)
+        return row
 
     def _build_camera_group(self):
         box = QGroupBox("Camera station")
+        box.setFixedWidth(IMAGE_SIZE + 34)
         layout = QVBoxLayout(box)
+        layout.setSpacing(4)
 
-        self.image_label = QLabel("no item at the camera yet")
+        self.image_label = QLabel("no item yet")
         self.image_label.setObjectName("imageBox")
         self.image_label.setFixedSize(IMAGE_SIZE, IMAGE_SIZE)
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.image_label, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.item_label = QLabel("Item: -")
-        self.pred_label = QLabel("AI prediction: -")
+        self.item_label.setObjectName("muted")
+        self.pred_label = QLabel("-")
+        self.pred_label.setObjectName("predBig")
         self.conf_bar = QProgressBar()
         self.conf_bar.setRange(0, 100)
         self.conf_bar.setValue(0)
         self.conf_bar.setFormat("confidence %p%")
         self.bin_label = QLabel("Target bin: -")
-        self.truth_label = QLabel("Ground truth (simulation): -")
+        self.truth_label = QLabel("Truth: -")
+        self.truth_label.setObjectName("muted")
 
         for widget in (self.item_label, self.pred_label, self.conf_bar,
                        self.bin_label, self.truth_label):
@@ -88,66 +157,59 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         return box
 
-    def _make_button(self, text, name, handler):
-        button = QPushButton(text)
-        if name:
-            button.setObjectName(name)
-        button.clicked.connect(handler)
-        return button
-
-    def _build_controls_group(self):
-        box = QGroupBox("Line control")
-        grid = QGridLayout(box)
-
-        self.start_btn = self._make_button("START (auto)", "startBtn", self._on_start)
-        self.stop_btn = self._make_button("STOP", "", self._on_stop)
-        self.manual_btn = self._make_button("MANUAL", "manualBtn", self._on_manual)
-        self.estop_btn = self._make_button("EMERGENCY STOP", "estopBtn", self._on_estop)
-        self.reset_btn = self._make_button("RESET EMERGENCY", "", self._on_reset)
-        self.empty_btn = self._make_button("EMPTY FULL BINS", "", self._on_empty)
-
-        grid.addWidget(self.start_btn, 0, 0)
-        grid.addWidget(self.stop_btn, 0, 1)
-        grid.addWidget(self.manual_btn, 1, 0)
-        grid.addWidget(self.estop_btn, 1, 1)
-        grid.addWidget(self.reset_btn, 2, 0)
-        grid.addWidget(self.empty_btn, 2, 1)
-        return box
-
     def _build_counters_group(self):
         box = QGroupBox("Counters")
         grid = QGridLayout(box)
+        grid.setSpacing(6)
 
-        self.counter_labels = {}
-        names = [
-            "Classified at camera",
-            "Accepted by AI",
-            "Low confidence -> trash",
-            "Delivered to bins",
-            "Delivered correctly",
-            "Missed at belt end",
-            "Bin-full alarms",
-            "Items on belt",
-        ]
-        for row, name in enumerate(names):
-            grid.addWidget(QLabel(name), row, 0)
-            value = QLabel("0")
-            value.setObjectName("value")
-            value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            grid.addWidget(value, row, 1)
-            self.counter_labels[name] = value
+        for i, (key, caption) in enumerate(COUNTER_TILES):
+            tile = QFrame()
+            tile.setObjectName("tile")
+            tile_layout = QVBoxLayout(tile)
+            tile_layout.setContentsMargins(8, 4, 8, 4)
+            tile_layout.setSpacing(0)
 
-        self.bins_label = QLabel()
-        self.bins_label.setObjectName("mono")
-        grid.addWidget(self.bins_label, len(names), 0, 1, 2)
+            caption_label = QLabel(caption)
+            caption_label.setObjectName("tileCaption")
+            value_label = QLabel("0")
+            value_label.setObjectName("tileValue")
+            tile_layout.addWidget(caption_label)
+            tile_layout.addWidget(value_label)
+
+            grid.addWidget(tile, i // 4, i % 4)
+            self.counter_values[key] = value_label
+        return box
+
+    def _build_bins_group(self):
+        box = QGroupBox("Bins and diverters")
+        grid = QGridLayout(box)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(5)
+        grid.setColumnStretch(2, 1)
+
+        for row, name in enumerate(self.ctx.controller.bins):
+            chip = QLabel(f"D{row + 1}")
+            chip.setFixedWidth(34)
+            chip.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            name_label = QLabel(name)
+            name_label.setMinimumWidth(80)
+            bar = QProgressBar()
+            bar.setTextVisible(True)
+
+            grid.addWidget(chip, row, 0)
+            grid.addWidget(name_label, row, 1)
+            grid.addWidget(bar, row, 2)
+            self.bin_rows[name] = (chip, bar)
         return box
 
     def _build_log_group(self):
         box = QGroupBox("Event log")
         layout = QVBoxLayout(box)
+        layout.setContentsMargins(6, 4, 6, 4)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(500)
+        self.log.setFixedHeight(100)
         layout.addWidget(self.log)
         return box
 
@@ -215,23 +277,36 @@ class MainWindow(QMainWindow):
         # counters
         stats = p.stats
         values = {
-            "Classified at camera": snap["total_sorted"],
-            "Accepted by AI": snap["total_sorted"] - snap["low_confidence"],
-            "Low confidence -> trash": snap["low_confidence"],
-            "Delivered to bins": stats["delivered"],
-            "Delivered correctly": stats["correct"],
-            "Missed at belt end": stats["missed"],
-            "Bin-full alarms": snap["bin_full_alarms"],
-            "Items on belt": len(p.items),
+            "classified": snap["total_sorted"],
+            "accepted": snap["total_sorted"] - snap["low_confidence"],
+            "low": snap["low_confidence"],
+            "delivered": stats["delivered"],
+            "correct": stats["correct"],
+            "missed": stats["missed"],
+            "alarms": snap["bin_full_alarms"],
+            "belt": len(p.items),
         }
-        for name, value in values.items():
-            self.counter_labels[name].setText(str(value))
+        for key, value in values.items():
+            self.counter_values[key].setText(str(value))
 
-        lines = []
-        for name in c.bins:
-            flag = "  FULL" if snap["bin_full"][name] else ""
-            lines.append(f"{name:10s} {snap['bin_counts'][name]:4d} / {snap['bin_capacity']}{flag}")
-        self.bins_label.setText("\n".join(lines))
+        # bins and diverter lights
+        capacity = max(1, snap["bin_capacity"])
+        for index, name in enumerate(c.bins):
+            chip, bar = self.bin_rows[name]
+            count = snap["bin_counts"][name]
+            full = snap["bin_full"][name]
+
+            bar.setMaximum(capacity)
+            bar.setValue(min(count, capacity))
+            bar.setFormat(f"{count} / {capacity}" + ("   FULL" if full else ""))
+            if full:
+                _set_bar_color(bar, RED)
+            elif count / capacity >= 0.7:
+                _set_bar_color(bar, AMBER)
+            else:
+                _set_bar_color(bar, BLUE)
+
+            set_chip(chip, f"D{index + 1}", GREEN if snap["diverters"][name] else GREY)
 
         self._update_camera()
         self._update_log()
@@ -252,22 +327,24 @@ class MainWindow(QMainWindow):
 
         threshold = self.ctx.controller.threshold
         confident = last["confidence"] >= threshold
-        self.item_label.setText(f"Item: #{last['item_id']}")
-        self.pred_label.setText(f"AI prediction: {last['predicted']}")
+        self.item_label.setText(f"Item #{last['item_id']}")
+        self.pred_label.setText(last["predicted"])
         self.conf_bar.setValue(int(round(last["confidence"] * 100)))
         self.conf_bar.setStyleSheet(
-            f"QProgressBar::chunk {{ background-color: {GREEN if confident else AMBER}; }}"
+            f"QProgressBar::chunk {{ background-color: {GREEN if confident else AMBER}; "
+            f"border-radius: 4px; }}"
         )
 
         extra = "" if confident else "  (low confidence)"
-        self.bin_label.setText(f"Target bin: {last['target_bin']}{extra}")
+        self.bin_label.setText(f"-> bin: {last['target_bin']}{extra}")
 
         correct = last["target_bin"] == last["true_label"]
         self.truth_label.setText(
-            f"Ground truth (simulation): {last['true_label']}  ->  "
-            f"{'correct' if correct else 'WRONG'}"
+            f"Truth: {last['true_label']}  ({'correct' if correct else 'WRONG'})"
         )
-        self.truth_label.setStyleSheet(f"color: {GREEN if correct else RED}; font-weight: bold;")
+        self.truth_label.setStyleSheet(
+            f"color: {GREEN if correct else RED}; font-weight: bold; font-size: 12px;"
+        )
 
     def _update_log(self):
         for n, text in self.ctx.plant.events:
