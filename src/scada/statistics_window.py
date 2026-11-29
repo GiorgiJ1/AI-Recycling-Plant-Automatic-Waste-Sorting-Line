@@ -40,6 +40,7 @@ class StatisticsWindow(QMainWindow):
         super().__init__()
         self.ctx = ctx
         self._last_update = 0.0
+        self._signature = None
 
         self.setWindowTitle("Statistics window")
         self.resize(1150, 720)
@@ -122,8 +123,12 @@ class StatisticsWindow(QMainWindow):
         if not self.isVisible():
             return
         now = time.monotonic()
-        if now - self._last_update < 1.0:
+        if now - self._last_update < 2.0:
             return
+        signature = (self.ctx.plant.event_count, self.ctx.controller.threshold)
+        if signature == self._signature:
+            return                      # nothing new, do not redraw the charts
+        self._signature = signature
         self._last_update = now
         self.refresh()
 

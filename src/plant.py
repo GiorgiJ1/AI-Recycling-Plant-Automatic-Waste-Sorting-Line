@@ -154,6 +154,8 @@ class PlantSimulator:
         self._spawn_timer = 0.0
         path, label = self.rng.choice(self.pool)
         self.items.append(BeltItem(self._next_id, path, label))
+        if self.controller.mode == "auto":
+            self.controller.classifier.prefetch(path)   # the AI starts working in the background
         self._next_id += 1
         self.stats["spawned"] += 1
 
@@ -191,9 +193,8 @@ class PlantSimulator:
             if c.mode != "auto" or not c.conveyor_on or c.emergency:
                 continue                          # the item waits
 
-            t0 = time.perf_counter()
             decision = c.decide(item.path, item.item_id)
-            inference_ms = (time.perf_counter() - t0) * 1000.0
+            inference_ms = c.classifier.inference_ms(item.path)
 
             if decision.action == "bin_full":
                 self.add_event(f"ALARM: bin '{decision.target_bin}' is full. Line stopped.")

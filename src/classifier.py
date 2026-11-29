@@ -1,3 +1,5 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +23,13 @@ class Prediction:
 
 
 class WasteClassifier:
-    """Loads the trained network and classifies one image at a time."""
+    """Loads the trained network and classifies one image at a time.
+
+    prefetch(path) starts a prediction in a background thread.
+    predict(path) then returns the finished result at once (or computes it if there was no prefetch).
+    """
+
+    MAX_PENDING = 64
 
     def __init__(self, checkpoint_path=DEFAULT_CHECKPOINT, device=None):
         if device is None:
@@ -39,8 +47,14 @@ class WasteClassifier:
         # Same preprocessing as the validation set: resize + normalize only
         self.transform = build_transforms()[1]
 
-    def predict(self, image):
-        """image: a PIL image or a path to an image file."""
+        # background work (one worker thread, so the single model is never used twice at once)
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ai")
+        self._pending = {}          # path -> Future  (only touched by the calling thread)
+        self._inference_ms = {}     # path -> milliseconds of the last prediction
+
+    def _run(self, image):
+        """The real work. Returns (Prediction, milliseconds)."""
+        t0 = time.perf_counter()
         if isinstance(image, (str, Path)):
             image = Image.open(image)
         image = image.convert("RGB")
@@ -50,9 +64,39 @@ class WasteClassifier:
             probs = F.softmax(self.model(x), dim=1)[0].cpu()
 
         index = int(probs.argmax())
-        return Prediction(
+        prediction = Prediction(
             label=self.class_names[index],
             index=index,
             confidence=float(probs[index]),
             probabilities={name: float(p) for name, p in zip(self.class_names, probs)},
         )
+        return prediction, (time.perf_counter() - t0) * 1000.0
+
+    def prefetch(self, path):
+        """Start the prediction for an image file in the background."""
+        key = str(path)
+        if key in self._pending:
+            return
+        if len(self._pending) >= self.MAX_PENDING:
+            oldest = next(iter(self._pending))
+            self._pending.pop(oldest).cancel()
+        self._pending[key] = self._executor.submit(self._run, path)
+
+    def predict(self, image):
+        """image: a PIL image or a path to an image file."""
+        if isinstance(image, (str, Path)):
+            key = str(image)
+            future = self._pending.pop(key, None)
+            if future is not None:
+                prediction, ms = future.result()
+            else:
+                prediction, ms = self._run(image)
+            self._inference_ms[key] = ms
+            return prediction
+
+        prediction, _ = self._run(image)
+        return prediction
+
+    def inference_ms(self, path):
+        """Time the AI needed for this image file (read once)."""
+        return self._inference_ms.pop(str(path), 0.0)
