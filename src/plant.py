@@ -103,6 +103,7 @@ class PlantSimulator:
 
         self._camera_station()
         self._start_pushes()
+        self._manual_pushes()
         self._remove_missed()
 
     def _update_diverter_timers(self, dt):
@@ -126,6 +127,8 @@ class PlantSimulator:
         self.items.remove(item)
         self.stats["delivered"] += 1
         correct = item.push_bin == item.true_label
+        if item.decision is None:
+            self._manual_bin_update(item.push_bin)      # pushed by hand in manual mode
 
         self.delivered_log.append(correct)
         self.delivered_by_bin[item.push_bin] += 1
@@ -248,6 +251,37 @@ class PlantSimulator:
                 item.push_progress = 0.0
                 self.diverter_timers[target] = self.PUSH_TIME
                 self.controller.diverters[target] = True
+
+    def _manual_pushes(self):
+        """In manual mode an item is pushed into a bin if the operator switched that diverter on."""
+        c = self.controller
+        if c.mode != "manual" or c.emergency:
+            return
+        for item in self.items:
+            if item.state != "belt" or item.decision is not None:
+                continue
+            for name in c.bins:
+                if not c.diverters[name]:
+                    continue
+                dx = self.diverter_x(name)
+                if dx - 0.5 <= item.x <= dx + 2.0:
+                    item.x = dx
+                    item.state = "pushing"
+                    item.push_bin = name
+                    item.push_progress = 0.0
+                    break
+
+    def _manual_bin_update(self, bin_name):
+        """Count an item that was pushed by hand and stop the line if the bin is now full."""
+        c = self.controller
+        c.bin_counts[bin_name] += 1
+        if c.is_bin_full(bin_name):
+            c.alarm = True
+            c.conveyor_on = False
+            c.mode = "stop"
+            c._release_diverters()
+            c.bin_full_alarms += 1
+            self.add_event(f"ALARM: bin '{bin_name}' is full. Line stopped.")
 
     def _remove_missed(self):
         for item in list(self.items):

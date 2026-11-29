@@ -36,8 +36,8 @@ WINDOW_ENTRIES = [
     ("process1", "Process window 1 - conveyor", "F2", True),
     ("process2", "Process window 2 - AI and instruments", "F3", True),
     ("stats", "Statistics window", "F4", True),
-    ("plc", "PLC simulation window (coming next)", "F5", False),
-    ("settings", "Settings window (coming next)", "F6", False),
+    ("plc", "PLC simulation window", "F5", True),
+    ("settings", "Settings window", "F6", True),
 ]
 
 
@@ -90,6 +90,12 @@ class MainWindow(QMainWindow):
             elif key == "stats":
                 from scada.statistics_window import StatisticsWindow
                 window = StatisticsWindow(self.ctx)
+            elif key == "plc":
+                from scada.plc_window import PlcWindow
+                window = PlcWindow(self.ctx)
+            elif key == "settings":
+                from scada.settings_window import SettingsWindow
+                window = SettingsWindow(self.ctx)
             else:
                 return
             self.sub_windows[key] = window
