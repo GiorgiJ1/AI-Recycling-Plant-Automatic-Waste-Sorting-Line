@@ -2,6 +2,11 @@
 
 <img src="docs/images/banner.svg" alt="AI Recycling Plant" width="100%">
 
+<!-- Animated Typing Subtitle -->
+<a href="https://github.com/GiorgiJ1/AI-Recycling-Plant-Automatic-Waste-Sorting-Line">
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=18&duration=2800&pause=900&color=3DBB8C&center=true&vCenter=true&multiline=false&width=780&height=36&lines=A+conveyor+belt%2C+a+camera%2C+a+neural+network%2C+and+a+control+room.;6+waste+classes+%C2%B7+84.4%25+accuracy+%C2%B7+0.979+macro+AUC.;Real-time+PyQt6+SCADA+running+at+a+smooth+60+FPS." alt="Typing SVG" />
+</a>
+
 <br>
 
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)
@@ -14,11 +19,14 @@
 ![Images](https://img.shields.io/badge/images-7%2C268-b07acc?style=for-the-badge)
 ![FPS](https://img.shields.io/badge/SCADA-60%20fps-f0c040?style=for-the-badge)
 
-**A conveyor belt, a camera, a neural network, and a control room.**
-<br>
 An AI sorts mixed waste into six bins, and a PyQt SCADA system lets you watch and control the whole plant.
 
 [✨ Highlights](#-highlights) · [🎬 Screenshots](#-screenshots) · [🧩 How it works](#-how-it-works) · [📊 Results](#-results) · [🖥️ SCADA](#️-scada-windows) · [🚀 Quick start](#-quick-start) · [🗂️ Structure](#️-project-structure)
+
+<br>
+
+<!-- Custom Animated Conveyor Belt Divider (file provided below) -->
+<img src="docs/images/conveyor_divider.svg" alt="Animated Sorting Line" width="100%">
 
 </div>
 
@@ -40,14 +48,15 @@ An AI sorts mixed waste into six bins, and a PyQt SCADA system lets you watch an
 
 ## 🎬 Screenshots
 
+<!-- TIP: Replace scada_process1.png with a screen-recorded scada_process1.gif to show the moving belt & diverters live! -->
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/scada_main.png" alt="Main window"><br><sub><b>Main window</b>: status lights, controls, camera result, counters, bin levels</sub></td>
-    <td width="50%"><img src="docs/images/scada_process1.png" alt="Process window 1"><br><sub><b>Process window 1</b>: animated belt, camera scan, diverter arms</sub></td>
+    <td width="50%" align="center"><img src="docs/images/scada_main.png" alt="Main window"><br><sub><b>Main window</b>: status lights, controls, camera result, counters, bin levels</sub></td>
+    <td width="50%" align="center"><img src="docs/images/scada_process1.png" alt="Process window 1"><br><sub><b>Process window 1</b>: animated belt, camera scan, diverter arms</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/scada_process2.png" alt="Process window 2"><br><sub><b>Process window 2</b>: dials, class probabilities, tanks, lamps, trend</sub></td>
-    <td width="50%"><img src="docs/images/scada_statistics.png" alt="Statistics window"><br><sub><b>Statistics window</b>: time charts, mean / std / min / max table, pie chart</sub></td>
+    <td width="50%" align="center"><img src="docs/images/scada_process2.png" alt="Process window 2"><br><sub><b>Process window 2</b>: dials, class probabilities, tanks, lamps, trend</sub></td>
+    <td width="50%" align="center"><img src="docs/images/scada_statistics.png" alt="Statistics window"><br><sub><b>Statistics window</b>: time charts, mean / std / min / max table, pie chart</sub></td>
   </tr>
 </table>
 
@@ -57,11 +66,18 @@ An AI sorts mixed waste into six bins, and a PyQt SCADA system lets you watch an
 
 ```mermaid
 flowchart LR
-    CAM["📷 Camera<br/>(simulated)"] --> AI["🧠 WasteClassifier<br/>PyTorch CNN"]
-    AI --> CTRL["⚙️ SortingController<br/>PLC logic"]
-    CTRL --> DIV["🔀 6 diverters"]
-    DIV --> BINS["🗑️ 6 bins"]
-    CTRL <--> SCADA["🖥️ SCADA<br/>PyQt6, 6 windows"]
+    CAM["📷 Camera<br/>(simulated)"] ==> AI["🧠 WasteClassifier<br/>PyTorch CNN"]
+    AI ==> CTRL["⚙️ SortingController<br/>PLC logic"]
+    CTRL ==> DIV["🔀 6 diverters"]
+    DIV ==> BINS["🗑️ 6 bins"]
+    CTRL <==> SCADA["🖥️ SCADA<br/>PyQt6 · 6 windows"]
+
+    style CAM fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3
+    style AI fill:#161b22,stroke:#f78166,stroke-width:2px,color:#e6edf3
+    style CTRL fill:#161b22,stroke:#3fb950,stroke-width:2px,color:#e6edf3
+    style DIV fill:#161b22,stroke:#d2a8ff,stroke-width:2px,color:#e6edf3
+    style BINS fill:#161b22,stroke:#e3b341,stroke-width:2px,color:#e6edf3
+    style SCADA fill:#0d1117,stroke:#3dbb8c,stroke-width:2px,color:#3dbb8c
 ```
 
 1. Items enter the belt and stop under the **camera**.
@@ -70,7 +86,9 @@ flowchart LR
 4. The matching **diverter** swings out and pushes the item into the bin.
 5. The **SCADA windows** read the same live state and send the operator commands back.
 
-### The data
+<details>
+<summary><b>📦 Dataset breakdown & preprocessing (7,268 images)</b></summary>
+<br>
 
 The plant uses the Kaggle dataset **Garbage Classification (12 classes)**, merged to match the 6 bins:
 
@@ -82,13 +100,17 @@ The plant uses the Kaggle dataset **Garbage Classification (12 classes)**, merge
 | paper | 1,050 | paper |
 | plastic | 865 | plastic |
 | trash | 1,682 | trash + biological |
-| | **7,268** | not used: clothes, shoes, battery |
+| **Total** | **7,268** | *not used: clothes, shoes, battery* |
 
-Preparation: resize to 128×128, normalize, stratified 80/20 split (5,814 train / 1,454 validation), augmentation on training images only (flips, rotation, color jitter), and class weights for the imbalance.
+**Preparation:** resize to `128×128`, normalize, stratified 80/20 split (`5,814` train / `1,454` validation), augmentation on training images only (flips, rotation, color jitter), and class weights for the imbalance.
 
-### The model
+</details>
 
-```
+<details>
+<summary><b>🧠 Residual CNN architecture & training hyperparameters</b></summary>
+<br>
+
+```text
 Image 3×128×128
   └─ Stem: Conv + BatchNorm + ReLU (32 channels)
       └─ 3 stages × 2 residual blocks (64 → 128 → 256 channels)
@@ -96,7 +118,11 @@ Image 3×128×128
               └─ Dropout 0.4 → Linear 256→128 → BatchNorm → ReLU → Dropout 0.2 → Linear 128→6
 ```
 
-Loss: class-weighted cross-entropy with label smoothing 0.1. Optimizer: AdamW (lr 1e-3, weight decay 1e-2) with a cosine schedule, batch size 32, mixed precision. 60 epochs take about 11.5 minutes on an RTX 3050 Ti Laptop GPU.
+- **Loss:** class-weighted cross-entropy with label smoothing `0.1`
+- **Optimizer:** AdamW (`lr = 1e-3`, `weight_decay = 1e-2`) with cosine schedule, batch size `32`, mixed precision
+- **Training time:** 60 epochs take ~11.5 minutes on an RTX 3050 Ti Laptop GPU
+
+</details>
 
 ---
 
@@ -114,7 +140,8 @@ Evaluated on **1,454 validation images** with the best checkpoint.
 | trash | 0.886 | 0.878 | 0.882 | 0.984 |
 | **macro** | **0.828** | **0.849** | **0.835** | **0.979** |
 
-The most frequent mistake is **glass called metal** (32 images). Both materials are shiny or transparent, so they look similar in photos.
+> [!NOTE]
+> The most frequent mistake is **glass called metal** (32 images). Both materials are shiny or transparent, so they look similar in photos.
 
 <table>
   <tr>
@@ -154,7 +181,7 @@ All windows share one live state. Open them from the **Windows** menu or with th
 
 | Key | Window | What it shows |
 |:---:|---|---|
-| | **Main window** | Status lights, START / MANUAL / STOP / EMERGENCY STOP, camera result, counters, bin levels, event log |
+| `F1` | **Main window** | Status lights, START / MANUAL / STOP / EMERGENCY STOP, camera result, counters, bin levels, event log |
 | `F2` | **Process window 1** | Animated conveyor, camera scan, diverter arms, items sliding into the bins |
 | `F3` | **Process window 2** | Dials, class probability bars with the threshold, tank levels, indicator lamps, LCD counters, confidence trend |
 | `F4` | **Statistics** | Time charts, mean / std / min / max table, purity per bin, pie chart |
@@ -168,15 +195,16 @@ All windows share one live state. Open them from the **Windows** menu or with th
 ### 1. Install
 
 ```bash
-git clone https://github.com/GiorgiJ1/AI-Recycling-Plant-Automatic-Waste-Sorting-Line.git
-cd <AI-Recycling-Plant-Automatic-Waste-Sorting-Line>
+git clone [https://github.com/GiorgiJ1/AI-Recycling-Plant-Automatic-Waste-Sorting-Line.git](https://github.com/GiorgiJ1/AI-Recycling-Plant-Automatic-Waste-Sorting-Line.git)
+cd AI-Recycling-Plant-Automatic-Waste-Sorting-Line
 
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-> 💡 `requirements.txt` was created on a machine with a CUDA build of PyTorch. If pip complains about the `+cu...` tag, install PyTorch first from [pytorch.org](https://pytorch.org/get-started/locally/) and then the rest.
+> [!TIP]
+> `requirements.txt` was created on a machine with a CUDA build of PyTorch. If `pip` complains about the `+cu...` tag, install PyTorch first from [pytorch.org](https://pytorch.org/get-started/locally/) and then install the remaining packages.
 
 ### 2. Run the SCADA program
 
@@ -200,6 +228,10 @@ Press **START**, then open the other windows with `F2` to `F6`. To see the alarm
 
 ### 3. Train it yourself (optional)
 
+<details>
+<summary><b>🛠️ View training & evaluation commands</b></summary>
+<br>
+
 ```bash
 # 1. Download "Garbage Classification (12 classes)" from Kaggle (mostafaabla/garbage-classification)
 #    and unzip it into data/raw/
@@ -219,11 +251,13 @@ python src/threshold_sweep.py    # effect of the confidence threshold
 python src/run_line_demo.py --items 100 --bin-capacity 8
 ```
 
+</details>
+
 ---
 
 ## 🗂️ Project structure
 
-```
+```text
 .
 ├── src/
 │   ├── config.py              # model and training settings
@@ -231,7 +265,7 @@ python src/run_line_demo.py --items 100 --bin-capacity 8
 │   ├── model.py               # residual CNN, loss, optimizer, scheduler
 │   ├── train.py               # training loop with checkpoints
 │   ├── evaluate.py            # metrics, confusion matrix, ROC / AUC
-│   ├── visualize_layers.py    # filters and feature maps
+│   ├── visualize_layers.py   # filters and feature maps
 │   ├── prepare_classes.py     # merge 12 dataset classes into 6
 │   ├── classifier.py          # WasteClassifier (with background prefetch)
 │   ├── controller.py          # SortingController (the PLC logic)
@@ -272,5 +306,7 @@ python src/run_line_demo.py --items 100 --bin-capacity 8
 <br>
 
 Made with ♻️ by **Giorgi Janikashvili**
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:161b22,50:2f81f7,100:3dbb8c&height=90&section=footer" width="100%" />
 
 </div>
