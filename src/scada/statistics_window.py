@@ -1,7 +1,8 @@
 import time
 
 import numpy as np
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PyQt6.QtWidgets import (
     QGridLayout,
     QGroupBox,
@@ -13,26 +14,154 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
 
-from scada.process_window import CLASS_COLORS
+from scada.process_window import CLASS_COLORS, UNKNOWN_COLOR, draw_centered
 from scada.theme import AMBER, BLUE, GREEN, MUTED, TEXT
 
 PANEL = "#1d232d"
 
 
-def _style_axes(ax, title):
-    ax.set_facecolor("#0f1319")
-    ax.set_title(title, color=TEXT, fontsize=10)
-    ax.tick_params(colors=MUTED, labelsize=8)
-    for spine in ax.spines.values():
-        spine.set_color("#3a4454")
-    ax.grid(True, color="#2d3540", linewidth=0.6)
+class LineChart(QWidget):
+    """Line chart with values from 0 to 100, an optional threshold line, and x labels."""
+
+    def __init__(self, title):
+        super().__init__()
+        self.title = title
+        self.xs = []
+        self.ys = []
+        self.threshold = None
+        self.color = BLUE
+        self._state = None
+        self.setMinimumSize(360, 150)
+
+    def set_data(self, xs, ys, threshold=None, color=BLUE):
+        state = (tuple(xs), tuple(round(y, 2) for y in ys), threshold, color)
+        if state == self._state:
+            return
+        self._state = state
+        self.xs, self.ys, self.threshold, self.color = list(xs), list(ys), threshold, color
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        left, right, top, bottom = 40, 14, 28, 24
+        plot = QRectF(left, top, w - left - right, h - top - bottom)
+
+        p.setFont(QFont("monospace", 10, QFont.Weight.Bold))
+        p.setPen(QColor(TEXT))
+        p.drawText(QPointF(left, 18), self.title)
+
+        p.setPen(QPen(QColor("#3a4454"), 1))
+        p.setBrush(QColor("#0f1319"))
+        p.drawRect(plot)
+
+        # grid lines and y labels
+        p.setFont(QFont("monospace", 8))
+        for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+            y = plot.bottom() - plot.height() * frac
+            p.setPen(QPen(QColor("#2d3540"), 1))
+            p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+            p.setPen(QColor(MUTED))
+            p.drawText(QPointF(6, y + 4), f"{int(frac * 100)}")
+
+        # threshold line
+        if self.threshold is not None:
+            ty = plot.bottom() - plot.height() * (self.threshold / 100.0)
+            p.setPen(QPen(QColor(AMBER), 1.5, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(plot.left(), ty), QPointF(plot.right(), ty))
+
+        n = len(self.ys)
+        if n == 0:
+            p.setPen(QColor(MUTED))
+            p.setFont(QFont("monospace", 10))
+            draw_centered(p, plot.center().x(), plot.center().y(), "no data yet")
+            p.end()
+            return
+
+        points = []
+        for i, value in enumerate(self.ys):
+            x = plot.left() + (plot.width() * i / (n - 1) if n > 1 else plot.width() / 2.0)
+            y = plot.bottom() - plot.height() * max(0.0, min(1.0, value / 100.0))
+            points.append(QPointF(x, y))
+
+        p.setPen(QPen(QColor(self.color), 1.6))
+        for a, b in zip(points, points[1:]):
+            p.drawLine(a, b)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(self.color))
+        for point in points:
+            p.drawEllipse(point, 2.2, 2.2)
+
+        # x labels: first and last
+        p.setFont(QFont("monospace", 8))
+        p.setPen(QColor(MUTED))
+        p.drawText(QPointF(plot.left(), h - 6), f"#{self.xs[0]}")
+        last_text = f"#{self.xs[-1]}"
+        width = QFontMetricsF(p.font()).horizontalAdvance(last_text)
+        p.drawText(QPointF(plot.right() - width, h - 6), last_text)
+        p.end()
 
 
-def _no_data(ax, text="no data yet"):
-    ax.text(0.5, 0.5, text, color=MUTED, ha="center", va="center", transform=ax.transAxes)
+class PieChart(QWidget):
+    """Pie chart with a legend on the right."""
+
+    def __init__(self):
+        super().__init__()
+        self.names = []
+        self.values = []
+        self.colors = []
+        self._state = None
+        self.setMinimumSize(300, 190)
+
+    def set_data(self, names, values, colors):
+        state = (tuple(names), tuple(values), tuple(colors))
+        if state == self._state:
+            return
+        self._state = state
+        self.names, self.values, self.colors = list(names), list(values), list(colors)
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        total = sum(self.values)
+
+        if total <= 0:
+            p.setFont(QFont("monospace", 10))
+            p.setPen(QColor(MUTED))
+            draw_centered(p, w / 2.0, h / 2.0, "no items delivered yet")
+            p.end()
+            return
+
+        side = max(40.0, min(w * 0.45, h - 24.0))
+        rect = QRectF(14, (h - side) / 2.0, side, side)
+
+        angle = 90.0                      # start at the top, go clockwise
+        p.setPen(QPen(QColor(PANEL), 2))
+        for value, color in zip(self.values, self.colors):
+            if value <= 0:
+                continue
+            span = -360.0 * value / total
+            p.setBrush(QColor(color))
+            p.drawPie(rect, int(round(angle * 16)), int(round(span * 16)))
+            angle += span
+
+        # legend
+        legend_x = rect.right() + 24
+        row_h = 22
+        y0 = (h - row_h * len(self.names)) / 2.0
+        p.setFont(QFont("monospace", 9))
+        for i, (name, value, color) in enumerate(zip(self.names, self.values, self.colors)):
+            y = y0 + i * row_h
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(color))
+            p.drawRoundedRect(QRectF(legend_x, y + 3, 12, 12), 3, 3)
+            p.setPen(QColor(TEXT))
+            p.drawText(QPointF(legend_x + 20, y + 14), f"{name}  {value}  ({100.0 * value / total:.0f}%)")
+        p.end()
 
 
 class StatisticsWindow(QMainWindow):
@@ -52,22 +181,19 @@ class StatisticsWindow(QMainWindow):
         grid.setSpacing(8)
 
         # left: signals over time
-        self.fig_time = Figure(facecolor=PANEL)
-        self.canvas_time = FigureCanvasQTAgg(self.fig_time)
-        self.ax_conf, self.ax_acc = self.fig_time.subplots(2, 1)
-        self.fig_time.subplots_adjust(left=0.08, right=0.97, top=0.93, bottom=0.08, hspace=0.45)
         time_box = QGroupBox("Signals over time")
         time_layout = QVBoxLayout(time_box)
-        time_layout.addWidget(self.canvas_time)
+        self.chart_conf = LineChart("AI confidence per classified item (%)")
+        self.chart_acc = LineChart("Rolling accuracy of delivered items, last 20 (%)")
+        time_layout.addWidget(self.chart_conf)
+        time_layout.addWidget(self.chart_acc)
         grid.addWidget(time_box, 0, 0, 2, 1)
 
         # right top: pie chart
-        self.fig_pie = Figure(facecolor=PANEL)
-        self.canvas_pie = FigureCanvasQTAgg(self.fig_pie)
-        self.ax_pie = self.fig_pie.add_subplot(111)
         pie_box = QGroupBox("Share of delivered items")
         pie_layout = QVBoxLayout(pie_box)
-        pie_layout.addWidget(self.canvas_pie)
+        self.pie = PieChart()
+        pie_layout.addWidget(self.pie)
         grid.addWidget(pie_box, 0, 1)
 
         # right bottom: tables
@@ -123,11 +249,11 @@ class StatisticsWindow(QMainWindow):
         if not self.isVisible():
             return
         now = time.monotonic()
-        if now - self._last_update < 2.0:
+        if now - self._last_update < 0.5:
             return
         signature = (self.ctx.plant.event_count, self.ctx.controller.threshold)
         if signature == self._signature:
-            return                      # nothing new, do not redraw the charts
+            return                      # nothing new, nothing to redraw
         self._signature = signature
         self._last_update = now
         self.refresh()
@@ -142,60 +268,38 @@ class StatisticsWindow(QMainWindow):
         p = self.ctx.plant
         history = list(p.history)
 
-        self._draw_time_charts(c, p, history)
-        self._draw_pie(c, p)
+        self._update_charts(c, p, history)
+        self._update_pie(c, p)
         self._fill_tables(c, p, history)
 
-        self.canvas_time.draw_idle()
-        self.canvas_pie.draw_idle()
-
-    def _draw_time_charts(self, c, p, history):
+    def _update_charts(self, c, p, history):
         recent = history[-100:]
+        self.chart_conf.set_data(
+            [e["item_id"] for e in recent],
+            [e["confidence"] * 100 for e in recent],
+            threshold=c.threshold * 100,
+            color=BLUE,
+        )
 
-        ax = self.ax_conf
-        ax.clear()
-        _style_axes(ax, "AI confidence per classified item (%)")
-        if recent:
-            ax.plot([e["item_id"] for e in recent], [e["confidence"] * 100 for e in recent],
-                    color=BLUE, linewidth=1.2, marker="o", markersize=2.5)
-            ax.axhline(c.threshold * 100, color=AMBER, linestyle="--", linewidth=1)
-        else:
-            _no_data(ax)
-        ax.set_ylim(0, 105)
-
-        ax = self.ax_acc
-        ax.clear()
-        _style_axes(ax, "Rolling accuracy of delivered items, last 20 (%)")
         flags = list(p.delivered_log)[-200:]
-        if flags:
-            series = []
-            for i in range(len(flags)):
-                window = flags[max(0, i - 19): i + 1]
-                series.append(100.0 * sum(1 for f in window if f) / len(window))
-            ax.plot(range(1, len(series) + 1), series, color=GREEN, linewidth=1.4)
-        else:
-            _no_data(ax)
-        ax.set_ylim(0, 105)
+        series = []
+        for i in range(len(flags)):
+            window = flags[max(0, i - 19): i + 1]
+            series.append(100.0 * sum(1 for f in window if f) / len(window))
+        offset = max(0, len(p.delivered_log) - len(flags))
+        self.chart_acc.set_data(
+            [offset + i + 1 for i in range(len(series))],
+            series,
+            color=GREEN,
+        )
 
-    def _draw_pie(self, c, p):
-        ax = self.ax_pie
-        ax.clear()
-        ax.set_facecolor(PANEL)
+    def _update_pie(self, c, p):
         names = [b for b in c.bins if p.delivered_by_bin[b] > 0]
-        if names:
-            ax.set_axis_on()
-            values = [p.delivered_by_bin[b] for b in names]
-            ax.pie(
-                values,
-                labels=names,
-                colors=[CLASS_COLORS.get(n, "#5b6474") for n in names],
-                autopct="%1.0f%%",
-                textprops={"color": TEXT, "fontsize": 9},
-                wedgeprops={"edgecolor": PANEL},
-            )
-        else:
-            ax.set_axis_off()
-            _no_data(ax, "no items delivered yet")
+        self.pie.set_data(
+            names,
+            [p.delivered_by_bin[b] for b in names],
+            [CLASS_COLORS.get(b, UNKNOWN_COLOR) for b in names],
+        )
 
     def _fill_tables(self, c, p, history):
         signals = [

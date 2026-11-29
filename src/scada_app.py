@@ -19,7 +19,7 @@ def main():
                         help="seconds between two new items on the belt")
     parser.add_argument("--speed", type=float, default=1.0,
                         help="simulation speed, 1.0 is normal, 3.0 is three times faster")
-    parser.add_argument("--interval-ms", type=int, default=30,
+    parser.add_argument("--interval-ms", type=int, default=16,
                         help="time between two frames in milliseconds (30 = about 33 fps, 16 = about 60 fps)")
     parser.add_argument("--profile", action="store_true",
                         help="print fps and timing numbers once per second")
