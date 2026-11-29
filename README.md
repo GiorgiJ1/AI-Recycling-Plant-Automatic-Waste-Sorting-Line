@@ -168,8 +168,8 @@ All windows share one live state. Open them from the **Windows** menu or with th
 ### 1. Install
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/GiorgiJ1/AI-Recycling-Plant-Automatic-Waste-Sorting-Line.git
+cd <AI-Recycling-Plant-Automatic-Waste-Sorting-Line>
 
 python3 -m venv .venv
 source .venv/bin/activate
