@@ -1,4 +1,5 @@
 import random
+import time
 from collections import deque
 from dataclasses import dataclass
 from typing import Optional
@@ -17,6 +18,7 @@ class BeltItem:
     skipped_camera: bool = False
     push_bin: Optional[str] = None
     push_progress: float = 0.0           # 0 to 1, animation of the diverter push
+    entry: Optional[dict] = None         # the history record of this item
 
 
 def load_validation_pool():
@@ -55,6 +57,13 @@ class PlantSimulator:
         self.last_camera = None
         self.diverter_timers = {b: 0.0 for b in controller.bins}
 
+        # data for the instruments and the statistics window
+        self.sim_time = 0.0
+        self.history = deque(maxlen=500)          # one record per classified item
+        self.delivered_log = deque(maxlen=500)    # True/False for every delivered item
+        self.delivered_by_bin = {b: 0 for b in controller.bins}
+        self.correct_by_bin = {b: 0 for b in controller.bins}
+
         self._spawn_timer = 0.0
         self._next_id = 1
 
@@ -66,9 +75,25 @@ class PlantSimulator:
         self.event_count += 1
         self.events.append((self.event_count, text))
 
+    def items_per_minute(self):
+        """How many items were classified in the last (up to) 60 simulated seconds."""
+        if self.sim_time < 5.0:
+            return 0.0
+        window = min(60.0, self.sim_time)
+        n = sum(1 for e in self.history if e["t"] >= self.sim_time - window)
+        return n / window * 60.0
+
+    def rolling_accuracy(self, n=20):
+        """Share of correct deliveries among the last n delivered items (0..1), or None."""
+        flags = list(self.delivered_log)[-n:]
+        if not flags:
+            return None
+        return sum(1 for f in flags if f) / len(flags)
+
     # ---------- one simulation step ----------
     def tick(self, dt):
         c = self.controller
+        self.sim_time += dt
         self._update_diverter_timers(dt)
         self._update_pushing(dt)
 
@@ -101,6 +126,16 @@ class PlantSimulator:
         self.items.remove(item)
         self.stats["delivered"] += 1
         correct = item.push_bin == item.true_label
+
+        self.delivered_log.append(correct)
+        self.delivered_by_bin[item.push_bin] += 1
+        if correct:
+            self.correct_by_bin[item.push_bin] += 1
+
+        if item.entry is not None:
+            item.entry["correct"] = correct
+            item.entry["travel_s"] = self.sim_time - item.entry["t"]
+
         if correct:
             self.stats["correct"] += 1
             self.add_event(f"#{item.item_id} -> bin {item.push_bin} (correct)")
@@ -156,7 +191,10 @@ class PlantSimulator:
             if c.mode != "auto" or not c.conveyor_on or c.emergency:
                 continue                          # the item waits
 
+            t0 = time.perf_counter()
             decision = c.decide(item.path, item.item_id)
+            inference_ms = (time.perf_counter() - t0) * 1000.0
+
             if decision.action == "bin_full":
                 self.add_event(f"ALARM: bin '{decision.target_bin}' is full. Line stopped.")
                 return
@@ -165,6 +203,22 @@ class PlantSimulator:
 
             item.decision = decision
             item.state = "belt"
+
+            entry = {
+                "item_id": item.item_id,
+                "t": self.sim_time,
+                "predicted": decision.predicted,
+                "confidence": decision.confidence,
+                "target": decision.target_bin,
+                "true": item.true_label,
+                "action": decision.action,
+                "inference_ms": inference_ms,
+                "correct": None,
+                "travel_s": None,
+            }
+            item.entry = entry
+            self.history.append(entry)
+
             self.last_camera = {
                 "item_id": item.item_id,
                 "path": item.path,
@@ -173,6 +227,8 @@ class PlantSimulator:
                 "target_bin": decision.target_bin,
                 "action": decision.action,
                 "true_label": item.true_label,
+                "probabilities": getattr(decision, "probabilities", None),
+                "inference_ms": inference_ms,
             }
             extra = " [low confidence -> trash]" if decision.action == "low_confidence" else ""
             self.add_event(f"#{item.item_id} camera: {decision.predicted} "

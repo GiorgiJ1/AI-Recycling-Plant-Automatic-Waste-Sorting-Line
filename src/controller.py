@@ -15,6 +15,7 @@ class Decision:
     action: str                # "sorted", "low_confidence", "bin_full", "line_stopped"
     diverter: Optional[int]    # diverter number 1..6, or None
     note: str = ""
+    probabilities: Optional[dict] = None
 
 
 class SortingController:
@@ -124,7 +125,8 @@ class SortingController:
             self.mode = "stop"
             self.bin_full_alarms += 1
             decision = Decision(item_id, prediction.label, prediction.confidence, target,
-                                "bin_full", None, f"bin '{target}' is full, line stopped")
+                                "bin_full", None, f"bin '{target}' is full, line stopped",
+                                prediction.probabilities)
             self.last_decision = decision
             return decision
 
@@ -136,7 +138,7 @@ class SortingController:
             self.low_confidence += 1
 
         decision = Decision(item_id, prediction.label, prediction.confidence, target,
-                            action, self.bins.index(target) + 1)
+                            action, self.bins.index(target) + 1, "", prediction.probabilities)
         self.last_decision = decision
         return decision
 

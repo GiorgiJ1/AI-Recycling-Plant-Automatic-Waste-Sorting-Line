@@ -34,8 +34,8 @@ COUNTER_TILES = [
 # key, menu text, shortcut, is it built yet?
 WINDOW_ENTRIES = [
     ("process1", "Process window 1 - conveyor", "F2", True),
-    ("process2", "Process window 2 - bins (coming next)", "F3", False),
-    ("stats", "Statistics window (coming next)", "F4", False),
+    ("process2", "Process window 2 - AI and instruments", "F3", True),
+    ("stats", "Statistics window", "F4", True),
     ("plc", "PLC simulation window (coming next)", "F5", False),
     ("settings", "Settings window (coming next)", "F6", False),
 ]
@@ -84,6 +84,12 @@ class MainWindow(QMainWindow):
             if key == "process1":
                 from scada.process_window import ProcessWindow1
                 window = ProcessWindow1(self.ctx)
+            elif key == "process2":
+                from scada.process_window2 import ProcessWindow2
+                window = ProcessWindow2(self.ctx)
+            elif key == "stats":
+                from scada.statistics_window import StatisticsWindow
+                window = StatisticsWindow(self.ctx)
             else:
                 return
             self.sub_windows[key] = window
