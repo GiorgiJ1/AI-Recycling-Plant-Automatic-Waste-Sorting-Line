@@ -49,7 +49,6 @@ class SettingsWindow(QMainWindow):
         layout.addWidget(self._build_actions_group())
         layout.addStretch(1)
 
-    # ------------------------------------------------------------ groups
     def _build_rule_group(self):
         c = self.ctx.controller
         box = QGroupBox("Sorting rule: confidence threshold")
@@ -143,7 +142,6 @@ class SettingsWindow(QMainWindow):
         row.addWidget(reset_btn)
         return box
 
-    # ------------------------------------------------------------ handlers
     def _update_threshold_labels(self, value):
         self.thr_value.setText(f"{value}%")
         self.thr_effect.setText(effect_text(value))

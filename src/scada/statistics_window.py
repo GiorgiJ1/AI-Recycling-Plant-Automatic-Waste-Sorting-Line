@@ -218,7 +218,6 @@ class StatisticsWindow(QMainWindow):
         ctx.ticked.connect(self._on_tick)
         self.refresh()
 
-    # ------------------------------------------------------------ helpers
     def _make_table(self, headers, rows):
         table = QTableWidget(rows, len(headers))
         table.setHorizontalHeaderLabels(headers)
@@ -262,7 +261,6 @@ class StatisticsWindow(QMainWindow):
         super().showEvent(event)
         self.refresh()
 
-    # ------------------------------------------------------------ refresh
     def refresh(self):
         c = self.ctx.controller
         p = self.ctx.plant

@@ -37,11 +37,11 @@ def load_validation_pool():
 class PlantSimulator:
     BELT_LENGTH = 100.0
     CAMERA_X = 16.0
-    DIVERTER_X0 = 34.0          # first diverter position
-    DIVERTER_STEP = 11.0        # distance between diverters
+    DIVERTER_X0 = 34.0         
+    DIVERTER_STEP = 11.0       
     BELT_SPEED = 14.0           # belt units per second
-    MIN_GAP = 7.0               # minimum distance between two items
-    PUSH_TIME = 0.5             # seconds a diverter needs to push an item
+    MIN_GAP = 7.0              
+    PUSH_TIME = 0.5            
 
     def __init__(self, controller, pool, seed=None, feed_interval=1.6):
         self.controller = controller
@@ -57,17 +57,15 @@ class PlantSimulator:
         self.last_camera = None
         self.diverter_timers = {b: 0.0 for b in controller.bins}
 
-        # data for the instruments and the statistics window
         self.sim_time = 0.0
-        self.history = deque(maxlen=500)          # one record per classified item
-        self.delivered_log = deque(maxlen=500)    # True/False for every delivered item
+        self.history = deque(maxlen=500)          
+        self.delivered_log = deque(maxlen=500)  
         self.delivered_by_bin = {b: 0 for b in controller.bins}
         self.correct_by_bin = {b: 0 for b in controller.bins}
 
         self._spawn_timer = 0.0
         self._next_id = 1
 
-    # ---------- helpers ----------
     def diverter_x(self, bin_name):
         return self.DIVERTER_X0 + self.DIVERTER_STEP * self.controller.bins.index(bin_name)
 
@@ -90,7 +88,6 @@ class PlantSimulator:
             return None
         return sum(1 for f in flags if f) / len(flags)
 
-    # ---------- one simulation step ----------
     def tick(self, dt):
         c = self.controller
         self.sim_time += dt
@@ -128,7 +125,7 @@ class PlantSimulator:
         self.stats["delivered"] += 1
         correct = item.push_bin == item.true_label
         if item.decision is None:
-            self._manual_bin_update(item.push_bin)      # pushed by hand in manual mode
+            self._manual_bin_update(item.push_bin)    
 
         self.delivered_log.append(correct)
         self.delivered_by_bin[item.push_bin] += 1

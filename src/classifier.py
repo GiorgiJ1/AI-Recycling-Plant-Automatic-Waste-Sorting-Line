@@ -16,10 +16,10 @@ DEFAULT_CHECKPOINT = ROOT / "models" / "best.pt"
 
 @dataclass
 class Prediction:
-    label: str            # for example "plastic"
-    index: int            # class number
-    confidence: float     # 0.0 to 1.0
-    probabilities: dict   # class name -> probability
+    label: str            
+    index: int            
+    confidence: float     
+    probabilities: dict  
 
 
 class WasteClassifier:
@@ -44,14 +44,11 @@ class WasteClassifier:
         self.model.load_state_dict(ckpt["model_state_dict"])
         self.model.eval()
 
-        # Same preprocessing as the validation set: resize + normalize only
         self.transform = build_transforms()[1]
 
-        # background work (one worker thread, so the single model is never used twice at once)
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ai")
-        self._pending = {}          # path -> Future  (only touched by the calling thread)
-        self._inference_ms = {}     # path -> milliseconds of the last prediction
-
+        self._pending = {}          
+        self._inference_ms = {}     
     def _run(self, image):
         """The real work. Returns (Prediction, milliseconds)."""
         t0 = time.perf_counter()

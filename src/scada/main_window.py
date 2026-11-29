@@ -68,7 +68,6 @@ class MainWindow(QMainWindow):
         ctx.ticked.connect(self.refresh)
         self.refresh()
 
-    # ------------------------------------------------------------ menu and sub windows
     def _build_menu(self):
         menu = self.menuBar().addMenu("Windows")
         for key, text, shortcut, ready in WINDOW_ENTRIES:
@@ -108,7 +107,6 @@ class MainWindow(QMainWindow):
             window.close()
         event.accept()
 
-    # ------------------------------------------------------------ UI
     def _build_ui(self):
         central = QWidget()
         self.setCentralWidget(central)
@@ -263,7 +261,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.log)
         return box
 
-    # ------------------------------------------------------------ operator buttons
     def _on_start(self):
         if self.ctx.controller.start():
             self.ctx.plant.add_event("Operator: START (auto mode)")
@@ -296,7 +293,6 @@ class MainWindow(QMainWindow):
         if full:
             self.ctx.plant.add_event("Operator emptied: " + ", ".join(full))
 
-    # ------------------------------------------------------------ refresh (every timer tick)
     def refresh(self):
         c = self.ctx.controller
         p = self.ctx.plant

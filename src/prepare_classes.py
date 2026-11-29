@@ -10,8 +10,6 @@ OUT_DIR = ROOT / "data" / "dataset6"
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
 
-# source folder name (lowercase) -> your plant class
-# Change this table if you want a different mapping.
 MAPPING = {
     "brown-glass": "glass",
     "green-glass": "glass",
@@ -69,7 +67,6 @@ def main():
             except Exception as e:
                 broken.append((img_path, str(e)))
                 continue
-            # prefix with the source name so files never overwrite each other
             new_name = f"{src_name}_{img_path.name}"
             shutil.copy2(img_path, OUT_DIR / target / new_name)
             counts[target] += 1

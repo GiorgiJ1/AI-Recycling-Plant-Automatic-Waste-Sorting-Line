@@ -173,7 +173,7 @@ def main():
     aucs, macro_auc = plot_roc(labels, probs, class_names)
     plot_loss_curve(best_epoch)
 
-    # ---- text report ----
+    #text report
     lines = []
     lines.append("EVALUATION ON THE VALIDATION SET")
     lines.append("=" * 72)

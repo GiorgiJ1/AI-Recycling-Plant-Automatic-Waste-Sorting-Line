@@ -29,7 +29,7 @@ def build_transforms():
         transforms.RandomVerticalFlip(),
         transforms.RandomRotation(20),
         transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2),
-        transforms.ToTensor(),                 # image -> tensor, values 0..1
+        transforms.ToTensor(),                
         transforms.Normalize(MEAN, STD),       # normalization
     ])
     val_tf = transforms.Compose([

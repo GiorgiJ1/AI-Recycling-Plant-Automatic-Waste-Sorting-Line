@@ -12,8 +12,8 @@ class Decision:
     predicted: Optional[str]
     confidence: float
     target_bin: Optional[str]
-    action: str                # "sorted", "low_confidence", "bin_full", "line_stopped"
-    diverter: Optional[int]    # diverter number 1..6, or None
+    action: str                
+    diverter: Optional[int]   
     note: str = ""
     probabilities: Optional[dict] = None
 
@@ -28,14 +28,12 @@ class SortingController:
         self.threshold = threshold
         self.bin_capacity = bin_capacity
 
-        # outputs and state (what a PLC would hold in memory)
-        self.mode = "stop"                  # "auto", "manual", "stop"
+        self.mode = "stop"                 
         self.emergency = False
         self.conveyor_on = False
         self.alarm = False
         self.diverters = {b: False for b in self.bins}
 
-        # counters
         self.bin_counts = {b: 0 for b in self.bins}
         self.predicted_counts = {b: 0 for b in self.bins}
         self.total_sorted = 0
@@ -43,7 +41,6 @@ class SortingController:
         self.bin_full_alarms = 0
         self.last_decision = None
 
-    # ---------- operator commands ----------
     def start(self):
         if self.emergency or self.alarm:
             return False
@@ -84,7 +81,6 @@ class SortingController:
         self.diverters[bin_name] = bool(on)
         return True
 
-    # ---------- helpers ----------
     def is_bin_full(self, bin_name):
         return self.bin_counts[bin_name] >= self.bin_capacity
 
@@ -95,7 +91,6 @@ class SortingController:
         for b in self.bins:
             self.diverters[b] = False
 
-    # ---------- the decision at the camera ----------
     def decide(self, image, item_id=None):
         """Classify one item and choose its bin. Does not move any diverter.
         The plant simulation moves the diverter later, when the item arrives."""
@@ -118,7 +113,7 @@ class SortingController:
             target = prediction.label
             action = "sorted"
 
-        # bin-full protection: stop the line and raise the alarm
+        # bin-full protection
         if self.is_bin_full(target):
             self.alarm = True
             self.conveyor_on = False
@@ -130,7 +125,7 @@ class SortingController:
             self.last_decision = decision
             return decision
 
-        # normal case: reserve a place in the bin and count the item
+        # normal case
         self.bin_counts[target] += 1
         self.predicted_counts[prediction.label] += 1
         self.total_sorted += 1

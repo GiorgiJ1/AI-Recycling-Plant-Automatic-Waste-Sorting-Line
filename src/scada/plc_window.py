@@ -51,7 +51,6 @@ class PlcWindow(QMainWindow):
         ctx.ticked.connect(self.refresh)
         self.refresh()
 
-    # ------------------------------------------------------------ building blocks
     def _arrow(self):
         label = QLabel("\u25BA")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -208,7 +207,6 @@ class PlcWindow(QMainWindow):
         layout.addStretch(1)
         return box
 
-    # ------------------------------------------------------------ input handlers
     def _log(self, text):
         self.ctx.plant.add_event(text)
 
@@ -240,7 +238,6 @@ class PlcWindow(QMainWindow):
         if ok:
             self._log(f"PLC: DIVERTER ({name}) forced {'ON' if checked else 'OFF'}")
 
-    # ------------------------------------------------------------ refresh (every timer tick)
     def refresh(self):
         c = self.ctx.controller
         p = self.ctx.plant

@@ -54,7 +54,6 @@ class BeltView(QWidget):
         usable = self.width() - LEFT - RIGHT
         return LEFT + x_units / 100.0 * usable
 
-    # ------------------------------------------------------------ painting
     def paintEvent(self, event):
         c = self.ctx.controller
         plant = self.ctx.plant

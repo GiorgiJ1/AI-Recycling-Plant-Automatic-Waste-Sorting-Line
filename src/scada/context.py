@@ -13,7 +13,7 @@ class AppContext(QObject):
         self.classifier = classifier
         self.controller = controller
         self.plant = plant
-        self.speed_factor = 1.0          # simulation speed (1.0 = normal)
+        self.speed_factor = 1.0          # simulation speed
         self.profile = profile
 
         self._last = time.monotonic()
@@ -27,7 +27,7 @@ class AppContext(QObject):
         now = time.monotonic()
         period = now - self._last
         self._last = now
-        dt = min(period, 0.1)             # never jump more than 0.1 s
+        dt = min(period, 0.1)             #never jump more than 0.1
 
         t0 = time.perf_counter()
         self.plant.tick(dt * self.speed_factor)
@@ -38,11 +38,10 @@ class AppContext(QObject):
         if self.profile:
             self._record(now, period, t1 - t0, t2 - t1)
 
-    # ---------- profiling (python src/scada_app.py --profile) ----------
     def _reset_profile(self, now):
         self._p_start = now
         self._p_n = 0
-        self._p_period = [0.0, 0.0]     # sum, max
+        self._p_period = [0.0, 0.0]     #sum max
         self._p_tick = [0.0, 0.0]
         self._p_emit = [0.0, 0.0]
 
